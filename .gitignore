@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+data/processed/
+data/raw/* - Copy.pdf
+.claude/settings.local.json
