@@ -115,6 +115,38 @@ def counties_geojson(db: Db):
     return Response(content=row["collection"], media_type="application/geo+json")
 
 
+@app.get("/offices.geojson")
+def offices_geojson(db: Db):
+    """Every office of a currently recognized organization, as GeoJSON points."""
+    row = db.execute(
+        """
+        SELECT jsonb_build_object(
+            'type', 'FeatureCollection',
+            'features', coalesce(jsonb_agg(jsonb_build_object(
+                'type', 'Feature',
+                'geometry', ST_AsGeoJSON(geom, 5)::jsonb,
+                'properties', jsonb_build_object(
+                    'organization', organization,
+                    'office_type', office_type,
+                    'street', street,
+                    'city', city,
+                    'state', state,
+                    'zip', zip,
+                    'phone', phone,
+                    'county_fips', county_fips,
+                    'pending_renewal', pending_renewal,
+                    'approximate_location',
+                        coalesce(geocode_match IN ('ZipCentroid', 'CityMatch'), false)
+                )
+            )), '[]'::jsonb)
+        )::text AS collection
+        FROM current_offices
+        WHERE geom IS NOT NULL
+        """
+    ).fetchone()
+    return Response(content=row["collection"], media_type="application/geo+json")
+
+
 @app.get("/counties/{fips}", response_model=CountyDetail)
 def get_county(db: Db, fips: Annotated[str, Path(pattern=r"^\d{5}$")]):
     county = db.execute("SELECT * FROM county_access WHERE county_fips = %s", (fips,)).fetchone()
