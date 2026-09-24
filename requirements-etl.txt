@@ -1,0 +1,5 @@
+# The data pipeline: extract.py, parse.py, geocode.py, acs.py, boundaries.py, load_db.py.
+-r requirements.txt
+httpx==0.28.1
+pdfplumber==0.11.10
+pyshp==3.1.6

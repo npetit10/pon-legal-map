@@ -1,0 +1,10 @@
+.git
+.venv
+.env
+.claude
+.vscode
+__pycache__
+data
+frontend
+sql
+*.md
