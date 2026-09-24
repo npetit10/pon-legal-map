@@ -1,54 +1,52 @@
 import { useEffect, useState } from 'react'
-
-// Mirrors the County model in main.py.
-type County = {
-  county_fips: string
-  name: string
-  haitian_ancestry: number | null
-  haitian_born: number | null
-  organizations: number
-  offices: number
-  organizations_per_10k: number | null
-}
+import { useApi } from './api.ts'
+import CountyMap from './CountyMap.tsx'
+import Legend from './Legend.tsx'
+import { MIN_POPULATION } from './scale.ts'
+import Sidebar from './Sidebar.tsx'
+import type { County, CountyCollection } from './types.ts'
 
 function App() {
-  const [counties, setCounties] = useState<County[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const counties = useApi<CountyCollection>('/counties.geojson')
+  const ranked = useApi<County[]>(`/counties?sort=desert&min_ancestry=${MIN_POPULATION}&limit=30`)
+  // The selected county lives in the address (?county=12099) so it can be shared.
+  const [selectedFips, setSelectedFips] = useState<string | null>(() => {
+    const fips = new URLSearchParams(window.location.search).get('county')
+    return fips && /^\d{5}$/.test(fips) ? fips : null
+  })
+  const [showOffices, setShowOffices] = useState(true)
 
   useEffect(() => {
-    fetch('/api/counties?limit=10')
-      .then((response) => {
-        if (!response.ok) throw new Error(`API returned ${response.status}`)
-        return response.json() as Promise<County[]>
-      })
-      .then(setCounties)
-      .catch((err: Error) => setError(err.message))
-  }, [])
-
-  let content
-  if (error) {
-    content = <p>Could not load counties: {error}</p>
-  } else if (counties === null) {
-    content = <p>Loading...</p>
-  } else {
-    content = (
-      <ul>
-        {counties.map((county) => (
-          <li key={county.county_fips}>
-            {county.name}: {county.organizations} organizations for{' '}
-            {county.haitian_ancestry?.toLocaleString()} people of Haitian ancestry
-          </li>
-        ))}
-      </ul>
-    )
-  }
+    const url = new URL(window.location.href)
+    if (selectedFips) url.searchParams.set('county', selectedFips)
+    else url.searchParams.delete('county')
+    window.history.replaceState(null, '', url)
+  }, [selectedFips])
 
   return (
-    <>
-      <h1>Haitian Legal Services Access Map</h1>
-      <h2>Least-served counties</h2>
-      {content}
-    </>
+    <div className="app">
+      <Sidebar
+        ranked={ranked.data}
+        rankedError={ranked.error}
+        selectedFips={selectedFips}
+        onSelect={setSelectedFips}
+        showOffices={showOffices}
+        onShowOffices={setShowOffices}
+      />
+      <main className="map-pane">
+        {counties.data ? (
+          <CountyMap
+            counties={counties.data}
+            selectedFips={selectedFips}
+            showOffices={showOffices}
+            onSelect={setSelectedFips}
+          />
+        ) : (
+          <p className="status">{counties.error ?? 'Loading map...'}</p>
+        )}
+        <Legend />
+      </main>
+    </div>
   )
 }
 
