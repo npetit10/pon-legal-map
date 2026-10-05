@@ -36,6 +36,17 @@ python load_db.py      # schema (sql/schema.sql) + all of the above into Postgre
 `load_db.py` uses `DATABASE_URL` from `.env`, which points at the database port
 that compose publishes on 127.0.0.1:5432.
 
+## Tests
+
+```sh
+python -m pytest
+```
+
+The tests cover the roster parser ([classify.py](classify.py),
+[parse.py](parse.py)) using lines copied from the PDF. If
+`data/processed/roster.txt` exists, they also check that the full roster parses
+with no problems.
+
 ## API
 
 FastAPI ([main.py](main.py)). In compose, the web container serves it under `/api/`.

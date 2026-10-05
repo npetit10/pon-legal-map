@@ -1,0 +1,4 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# The pipeline scripts live at the repository root.
+pythonpath = ["."]
