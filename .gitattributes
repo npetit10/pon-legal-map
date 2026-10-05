@@ -1,0 +1,5 @@
+# The code runs on Linux (containers, the server), so keep LF line endings everywhere.
+* text=auto eol=lf
+*.pdf binary
+*.png binary
+*.ico binary

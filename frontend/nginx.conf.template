@@ -1,3 +1,7 @@
+# API responses only change when the database is reloaded, so cache them briefly.
+# Otherwise every map load makes Postgres rebuild several MB of GeoJSON.
+proxy_cache_path /var/cache/nginx/api keys_zone=api:10m max_size=200m inactive=1h;
+
 server {
     listen 80;
     root /usr/share/nginx/html;
@@ -10,6 +14,14 @@ server {
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+
+        proxy_cache api;
+        proxy_cache_valid 200 10m;
+        proxy_cache_valid 404 1m;
+        # One request rebuilds an expired entry; the rest get the old copy meanwhile.
+        proxy_cache_lock on;
+        proxy_cache_use_stale updating error timeout;
+        add_header X-Cache $upstream_cache_status;
     }
 
     # Built files have content-hashed names, so they can be cached forever.

@@ -62,6 +62,36 @@ FastAPI ([main.py](main.py)). In compose, the web container serves it under `/ap
 An office flagged `approximate_location` had no street-level geocode match, so
 it was placed by its zip code or city.
 
+## Deploying
+
+Production is the same compose stack on one Linux server, plus Caddy
+([docker-compose.prod.yml](docker-compose.prod.yml)), which serves HTTPS with
+automatic certificates. nginx caches API responses for 10 minutes.
+
+1. **Server:** Ubuntu 24.04 with at least 2 GB of RAM, from any provider.
+   Building the frontend needs the memory.
+2. **DNS:** point an A record for your domain at the server's IP.
+3. **Prepare the server** (as root):
+   ```sh
+   curl -fsSL https://get.docker.com | sh
+   ufw allow OpenSSH && ufw allow 80 && ufw allow 443 && ufw enable
+   mkdir -p /opt/legalgap && nano /opt/legalgap/.env
+   ```
+   Use `.env.example` as the template. Set a long random `POSTGRES_PASSWORD`
+   (`openssl rand -hex 24`) and `DOMAIN`.
+4. **Deploy** from your machine. Run this again after every change you commit:
+   ```sh
+   ./deploy.sh root@your-server-ip
+   ```
+5. **Load the data** through an SSH tunnel. The database port is only open on
+   the server's localhost.
+   ```sh
+   ssh -N -L 15432:127.0.0.1:5432 root@your-server-ip   # leave running
+   DATABASE_URL=postgresql://legalgap:PASSWORD@127.0.0.1:15432/legalgap python load_db.py
+   ```
+   Reload it the same way whenever the roster changes. The site shows the new
+   numbers within 10 minutes.
+
 ## Frontend development
 
 ```sh
