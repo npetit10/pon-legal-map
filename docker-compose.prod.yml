@@ -1,6 +1,12 @@
 # Production additions, layered over docker-compose.yml:
 #   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
-# Caddy terminates HTTPS for $DOMAIN (certificates are automatic) and forwards to web.
+#
+# web stays on 127.0.0.1:8080, reachable only from the server itself. Something
+# in front makes it public, either:
+#   - a tunnel on the host (Tailscale Funnel, Cloudflare Tunnel) pointed at
+#     127.0.0.1:8080, which handles HTTPS. Suits a home server like a Pi.
+#   - Caddy, enabled with COMPOSE_PROFILES=https and DOMAIN in .env, which serves
+#     HTTPS on ports 80/443 with automatic certificates. Suits a VPS.
 services:
   db:
     restart: unless-stopped
@@ -10,14 +16,13 @@ services:
 
   web:
     restart: unless-stopped
-    # Only Caddy talks to it.
-    ports: !reset []
 
   caddy:
     image: caddy:2-alpine
+    profiles: [https]
     restart: unless-stopped
     environment:
-      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+      DOMAIN: ${DOMAIN:-}
     ports:
       - "80:80"
       - "443:443"

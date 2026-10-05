@@ -64,33 +64,55 @@ it was placed by its zip code or city.
 
 ## Deploying
 
-Production is the same compose stack on one Linux server, plus Caddy
-([docker-compose.prod.yml](docker-compose.prod.yml)), which serves HTTPS with
-automatic certificates. nginx caches API responses for 10 minutes.
+Production is the same compose stack on one Linux machine
+([docker-compose.prod.yml](docker-compose.prod.yml) adds restart policies). It
+runs on x86 and ARM, including a Raspberry Pi with 64-bit Ubuntu. The site
+listens only on the machine's `127.0.0.1:8080`, and nginx caches API responses
+for 10 minutes.
 
-1. **Server:** Ubuntu 24.04 with at least 2 GB of RAM, from any provider.
-   Building the frontend needs the memory.
-2. **DNS:** point an A record for your domain at the server's IP.
-3. **Prepare the server** (as root):
+### Raspberry Pi (or any home machine)
+
+[Tailscale Funnel](https://tailscale.com/kb/1223/funnel) makes it public at
+`https://<machine>.<tailnet>.ts.net`, with HTTPS included. It needs no domain
+and no router port forwarding, and it doesn't expose your home IP address.
+
+1. **Prepare the Pi.** In a terminal on it:
    ```sh
+   sudo apt install -y openssh-server
    curl -fsSL https://get.docker.com | sh
-   ufw allow OpenSSH && ufw allow 80 && ufw allow 443 && ufw enable
-   mkdir -p /opt/legalgap && nano /opt/legalgap/.env
+   sudo usermod -aG docker $USER        # then log out and back in
+   mkdir -p ~/legalgap && nano ~/legalgap/.env
    ```
-   Use `.env.example` as the template. Set a long random `POSTGRES_PASSWORD`
-   (`openssl rand -hex 24`) and `DOMAIN`.
-4. **Deploy** from your machine. Run this again after every change you commit:
+   Use `.env.example` as the template for `.env`, with a long random
+   `POSTGRES_PASSWORD` (`openssl rand -hex 24`).
+2. **Deploy** from your computer. Run this again after every change you commit;
+   the first build on a Pi takes several minutes.
    ```sh
-   ./deploy.sh root@your-server-ip
+   ./deploy.sh you@raspberrypi.local
    ```
-5. **Load the data** through an SSH tunnel. The database port is only open on
-   the server's localhost.
+3. **Load the data** through an SSH tunnel:
    ```sh
-   ssh -N -L 15432:127.0.0.1:5432 root@your-server-ip   # leave running
+   ssh -N -L 15432:127.0.0.1:5432 you@raspberrypi.local   # leave running
    DATABASE_URL=postgresql://legalgap:PASSWORD@127.0.0.1:15432/legalgap python load_db.py
    ```
    Reload it the same way whenever the roster changes. The site shows the new
    numbers within 10 minutes.
+4. **Go public.** On the Pi:
+   ```sh
+   curl -fsSL https://tailscale.com/install.sh | sh
+   sudo tailscale up                    # sign in via the link it prints
+   sudo tailscale funnel --bg 8080      # first time: approve Funnel via the link; prints the URL
+   ```
+   Funnel stays on across reboots. `sudo tailscale funnel reset` takes the site
+   offline again.
+
+### VPS with your own domain
+
+Point an A record at the server and follow the same steps. In step 1, also run
+`ufw allow OpenSSH && ufw allow 80 && ufw allow 443 && ufw enable`, and add
+`DOMAIN=your.domain` and `COMPOSE_PROFILES=https` to `.env`. Skip step 4. Caddy
+then serves HTTPS on ports 80/443 with automatic certificates
+([Caddyfile](Caddyfile)).
 
 ## Frontend development
 
