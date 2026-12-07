@@ -12,6 +12,23 @@ each county and, as a second view, within 50 miles of it.
 The data covers organizations only. It contains no individuals and no
 information about any person's immigration status.
 
+**Live site:** https://pon.taild341f3.ts.net
+
+## How it works
+
+- **Data pipeline (Python).** Downloads the DOJ roster PDF, extracts its text
+  with pdfplumber, and parses it with a line classifier into organizations and
+  offices. Offices are geocoded with the Census Geocoder and joined to Census
+  American Community Survey counts and county boundaries.
+- **Database (PostgreSQL + PostGIS).** Works out which county each office is
+  in and which counties lie within 50 miles of it. Views compute organizations
+  per 10,000 people of Haitian ancestry.
+- **API (FastAPI).** Serves rankings, county details and GeoJSON for the map.
+- **Frontend (React, TypeScript, MapLibre GL).** A county map with a ranked
+  list, office details and three languages.
+- **Hosting (Docker Compose).** Runs on a Raspberry Pi behind nginx, made
+  public with Tailscale Funnel, with nightly backups and health checks.
+
 ## Running it
 
 Requires Docker.
@@ -173,3 +190,8 @@ Interface text lives in [frontend/src/messages.ts](frontend/src/messages.ts),
 one block per language. TypeScript reports any string that is missing from a
 language. The page picks its language from `?lang=en|ht|fr`, then the reader's
 last choice, then the browser's language.
+
+## License
+
+[MIT](LICENSE). The roster is published by the U.S. Department of Justice and
+the population and boundary data by the U.S. Census Bureau.
