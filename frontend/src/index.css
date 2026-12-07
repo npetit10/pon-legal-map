@@ -66,6 +66,14 @@ a {
   margin-bottom: 18px;
 }
 
+.title-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
 .sidebar header h1 {
   font-size: 28px;
   margin-bottom: 2px;
@@ -74,6 +82,75 @@ a {
 .sidebar header .subtitle {
   font-weight: 600;
   margin-bottom: 8px;
+}
+
+.langs {
+  display: flex;
+  gap: 2px;
+}
+
+.langs button {
+  padding: 3px 8px;
+  font-size: 13px;
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.langs button[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.data-date {
+  margin-top: -4px;
+}
+
+.notice {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border-left: 3px solid #b45309;
+  background: #fffbeb;
+  font-size: 13px;
+}
+
+.notice p {
+  margin-bottom: 6px;
+}
+
+.notice ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.measure {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+  font-size: 14px;
+}
+
+.measure legend {
+  width: 100%;
+  padding: 0;
+  margin-bottom: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.measure label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.distance {
+  color: var(--muted);
 }
 
 .map-pane {
@@ -168,6 +245,13 @@ button.link {
   margin: 0 0 14px;
 }
 
+.stats > div {
+  /* Values line up even when one label wraps to two lines. */
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
 .stats dt {
   font-size: 12px;
   color: var(--muted);
@@ -181,7 +265,7 @@ button.link {
 
 .providers {
   list-style: none;
-  margin: 0;
+  margin: 0 0 16px;
   padding: 0;
 }
 
@@ -300,7 +384,8 @@ button.link {
 
 @media (max-width: 800px) {
   .app {
-    grid-template-columns: 1fr;
+    /* minmax(0, ...) so long text can't push the column wider than the screen. */
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 55vh 1fr;
   }
 

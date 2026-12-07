@@ -5,12 +5,17 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 // that file doesn't exist once the app is bundled.
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { useEffect, useRef } from 'react'
-import { FILL_COLOR, MIN_POPULATION } from './scale.ts'
-import type { County, CountyCollection, OfficeProperties } from './types.ts'
+import { useI18n } from './i18n.ts'
+import { officeType } from './messages.ts'
+import { fillColor, MIN_POPULATION } from './scale.ts'
+import type { County, CountyCollection, Measure, OfficeProperties } from './types.ts'
+
+type I18n = ReturnType<typeof useI18n>
 
 type Props = {
   counties: CountyCollection
   selectedFips: string | null
+  measure: Measure
   showOffices: boolean
   onSelect: (fips: string | null) => void
 }
@@ -39,23 +44,18 @@ function textBlock(title: string, ...lines: string[]) {
   return node
 }
 
-function countyTip(county: County) {
+function countyTip(county: County, { t, num }: I18n) {
   const people = county.haitian_ancestry ?? 0
-  const detail =
-    people < MIN_POPULATION
-      ? `Fewer than ${MIN_POPULATION} people of Haitian ancestry`
-      : `${people.toLocaleString()} people of Haitian ancestry`
-  const help =
-    county.organizations === 0
-      ? 'No recognized organization'
-      : `${county.organizations} recognized organization${county.organizations === 1 ? '' : 's'}`
-  return textBlock(county.name, detail, help)
+  const detail = people < MIN_POPULATION ? t.tipFewer(num(MIN_POPULATION)) : t.tipPeople(num(people))
+  const help = t.tipOrgs(county.organizations, num(county.organizations))
+  const nearby = t.tipNearby(num(county.nearby_organizations))
+  return textBlock(county.name, detail, help, nearby)
 }
 
-function officeTip(office: OfficeProperties) {
+function officeTip(office: OfficeProperties, { t }: I18n) {
   const place = [office.street, `${office.city}, ${office.state} ${office.zip}`].filter(Boolean).join(', ')
-  const lines = [office.office_type ?? '', place, office.phone ?? ''].filter(Boolean)
-  if (office.approximate_location) lines.push('Location is approximate')
+  const lines = [officeType(office.office_type, t), place, office.phone ?? ''].filter(Boolean)
+  if (office.approximate_location) lines.push(t.approximate)
   return textBlock(office.organization, ...lines)
 }
 
@@ -81,14 +81,15 @@ function boundsOf(fips: string, counties: CountyCollection): maplibregl.LngLatBo
   return east - west > 90 ? null : [[west, south], [east, north]]
 }
 
-function CountyMap({ counties, selectedFips, showOffices, onSelect }: Props) {
+function CountyMap({ counties, selectedFips, measure, showOffices, onSelect }: Props) {
+  const i18n = useI18n()
   // React owns this div; MapLibre owns what's drawn inside it.
   const container = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
   // Handlers created once below read the latest props through this ref.
-  const latest = useRef({ selectedFips, showOffices, onSelect })
+  const latest = useRef({ selectedFips, measure, showOffices, onSelect, i18n })
   useEffect(() => {
-    latest.current = { selectedFips, showOffices, onSelect }
+    latest.current = { selectedFips, measure, showOffices, onSelect, i18n }
   })
 
   useEffect(() => {
@@ -103,7 +104,7 @@ function CountyMap({ counties, selectedFips, showOffices, onSelect }: Props) {
       attributionControl: {
         compact: true,
         customAttribution:
-          'DOJ EOIR roster · U.S. Census Bureau (ACS 2020-2024, 2024 boundaries)',
+          'DOJ EOIR roster · U.S. Census Bureau (ACS, county boundaries)',
       },
       style: {
         version: 8,
@@ -115,7 +116,7 @@ function CountyMap({ counties, selectedFips, showOffices, onSelect }: Props) {
         // Drawn in order, first at the bottom.
         layers: [
           { id: 'background', type: 'background', paint: { 'background-color': '#f8fafc' } },
-          { id: 'county-fill', type: 'fill', source: 'counties', paint: { 'fill-color': FILL_COLOR } },
+          { id: 'county-fill', type: 'fill', source: 'counties', paint: { 'fill-color': fillColor(latest.current.measure) } },
           {
             id: 'county-lines',
             type: 'line',
@@ -162,7 +163,7 @@ function CountyMap({ counties, selectedFips, showOffices, onSelect }: Props) {
       if (!county) return
       map.getCanvas().style.cursor = 'pointer'
       map.setFilter('county-hover', only(county.county_fips))
-      hoverTip.setLngLat(e.lngLat).setDOMContent(countyTip(county)).addTo(map)
+      hoverTip.setLngLat(e.lngLat).setDOMContent(countyTip(county, latest.current.i18n)).addTo(map)
     })
     map.on('mouseleave', 'county-fill', () => {
       map.getCanvas().style.cursor = ''
@@ -177,7 +178,7 @@ function CountyMap({ counties, selectedFips, showOffices, onSelect }: Props) {
     })
     map.on('click', 'offices', (e) => {
       const office = e.features?.[0]?.properties as OfficeProperties | undefined
-      if (office) officePopup.setLngLat(e.lngLat).setDOMContent(officeTip(office)).addTo(map)
+      if (office) officePopup.setLngLat(e.lngLat).setDOMContent(officeTip(office, latest.current.i18n)).addTo(map)
     })
     map.on('mouseenter', 'offices', () => hoverTip.remove())
 
@@ -202,6 +203,14 @@ function CountyMap({ counties, selectedFips, showOffices, onSelect }: Props) {
     if (map.isStyleLoaded()) apply()
     else map.once('load', apply)
   }, [selectedFips, counties])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    const apply = () => map.setPaintProperty('county-fill', 'fill-color', fillColor(measure))
+    if (map.isStyleLoaded()) apply()
+    else map.once('load', apply)
+  }, [measure, counties])
 
   useEffect(() => {
     const map = mapRef.current
