@@ -5,3 +5,9 @@ __pycache__/
 data/processed/
 data/raw/* - Copy.pdf
 .claude/settings.local.json
+# Rosters downloaded by refresh.py; the date is in the name.
+data/raw/roster_*.pdf
+# Database dumps copied from the server by ops/pull-backups.sh.
+backups/
+# Created by OneDrive/Windows Explorer.
+desktop.ini
