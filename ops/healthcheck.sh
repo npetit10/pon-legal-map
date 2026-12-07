@@ -10,8 +10,8 @@ cd "$(dirname "$0")/.."
 set -a; . ./.env; set +a
 
 # The web container's /api/health goes through nginx to the API to Postgres,
-# so one request checks all three. -H skips nginx's cache.
-if body=$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' http://127.0.0.1:8080/api/health 2>&1) \
+# so one request checks all three. nginx never caches this path.
+if body=$(curl -fsS --max-time 15 http://127.0.0.1:8080/api/health 2>&1) \
    && [[ $body == *'"ok"'* ]]; then
   status=ok
 else

@@ -7,6 +7,14 @@ server {
     root /usr/share/nginx/html;
     index index.html;
 
+    # Compress text. The app's JavaScript is over 1 MB raw and about a quarter
+    # of that compressed, which matters on phones.
+    gzip on;
+    gzip_vary on;
+    gzip_comp_level 6;
+    gzip_min_length 1000;
+    gzip_types text/css application/javascript application/json application/geo+json image/svg+xml;
+
     # The browser calls /api/counties; the API itself serves /counties.
     # The trailing slash on proxy_pass is what strips the /api prefix.
     location /api/ {
@@ -14,6 +22,11 @@ server {
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        # Always ask the API for gzip, so the one cached copy is compressed. The
+        # cache key ignores Accept-Encoding, and gunzip unpacks it for the rare
+        # client that can't take gzip.
+        proxy_set_header Accept-Encoding gzip;
+        gunzip on;
 
         proxy_cache api;
         proxy_cache_valid 200 10m;
@@ -22,6 +35,12 @@ server {
         proxy_cache_lock on;
         proxy_cache_use_stale updating error timeout;
         add_header X-Cache $upstream_cache_status;
+    }
+
+    # Never cached, so monitoring sees the API and database as they are now.
+    location = /api/health {
+        proxy_pass ${API_URL}/health;
+        proxy_set_header Host $host;
     }
 
     # Built files have content-hashed names, so they can be cached forever.
