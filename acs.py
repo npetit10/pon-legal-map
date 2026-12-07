@@ -16,7 +16,10 @@ from pathlib import Path
 import httpx
 
 OUT = Path("data/processed/county_population.csv")
-ROOT = "https://www2.census.gov/programs-surveys/acs/summary_file/2024/table-based-SF"
+# The ACS 5-year release to use, named by its last year. The site shows the period.
+YEAR = 2024
+ACS_PERIOD = f"{YEAR - 4}-{YEAR}"
+ROOT = f"https://www2.census.gov/programs-surveys/acs/summary_file/{YEAR}/table-based-SF"
 COUNTY = "0500000US"  # GEO_ID prefix for a county; the FIPS code follows it
 FIELDS = ["county_fips", "name", "haitian_ancestry", "haitian_born"]
 
@@ -49,9 +52,9 @@ def to_count(text):
 
 
 def main():
-    names = dict(stream_counties(f"{ROOT}/documentation/Geos20245YR.txt", ["NAME"]))
-    ancestry = dict(stream_counties(f"{ROOT}/data/5YRData/acsdt5y2024-b04006.dat", ["B04006_E101"]))
-    born = dict(stream_counties(f"{ROOT}/data/5YRData/acsdt5y2024-b05006.dat", ["B05006_E147"]))
+    names = dict(stream_counties(f"{ROOT}/documentation/Geos{YEAR}5YR.txt", ["NAME"]))
+    ancestry = dict(stream_counties(f"{ROOT}/data/5YRData/acsdt5y{YEAR}-b04006.dat", ["B04006_E101"]))
+    born = dict(stream_counties(f"{ROOT}/data/5YRData/acsdt5y{YEAR}-b05006.dat", ["B05006_E147"]))
 
     with OUT.open("w", encoding="utf-8", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=FIELDS)

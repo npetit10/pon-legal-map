@@ -5,14 +5,20 @@ Run order: extract.py, parse.py, geocode.py, acs.py, boundaries.py, then this.
 
 import csv
 import os
+import re
 from pathlib import Path
 
 import psycopg
 from dotenv import load_dotenv
 
+from acs import ACS_PERIOD
+from parse import to_date
+
 load_dotenv()
 
 PROCESSED = Path("data/processed")
+ROSTER = PROCESSED / "roster.txt"
+ROSTER_DATE = re.compile(r"Report Last Updated on:\s*(\d{2}/\d{2}/\d{2})")
 SCHEMA = Path("sql/schema.sql")
 
 ORG_COLUMNS = [
@@ -42,6 +48,25 @@ SELECT county_fips,
        ST_Multi(ST_Transform(ST_SetSRID(ST_GeomFromGeoJSON(geojson), 4269), 4326))
 FROM boundaries_raw
 """
+
+# Every county with any part within 50 miles (80,467 m) of each office. The &&
+# test is a cheap bounding-box filter in degrees that lets the spatial index
+# skip far-away counties; 2.5 degrees is more than 50 miles everywhere in the US.
+COMPUTE_REACH = """
+INSERT INTO office_reach (office_id, county_fips, distance_m)
+SELECT o.id, b.county_fips, ST_Distance(o.geom::geography, b.geom::geography)
+FROM offices o
+JOIN county_boundaries b
+  ON b.geom && ST_Expand(o.geom, 2.5)
+ AND ST_DWithin(o.geom::geography, b.geom::geography, 80467)
+WHERE o.geom IS NOT NULL
+"""
+
+
+def roster_date(text):
+    """The "Report Last Updated on" date from the roster's first page, as YYYY-MM-DD."""
+    match = ROSTER_DATE.search(text)
+    return to_date(match.group(1)) if match else None
 
 
 def read_csv(filename):
@@ -83,12 +108,21 @@ def main():
         )
         copy_rows(cur, "boundaries_raw", ["county_fips", "geojson"], "county_boundaries.csv")
         cur.execute(LOAD_BOUNDARIES)
+        cur.execute(COMPUTE_REACH)
+
+        updated = roster_date(ROSTER.read_text(encoding="utf-8")[:5000]) if ROSTER.exists() else None
+        cur.execute(
+            "INSERT INTO dataset_info (roster_updated, acs_period) VALUES (%s, %s)",
+            (updated, ACS_PERIOD),
+        )
 
         print("organizations:     ", count(cur, "SELECT count(*) FROM organizations"))
         print("offices:           ", count(cur, "SELECT count(*) FROM offices"))
         print("  with a county:   ", count(cur, "SELECT count(*) FROM offices WHERE county_fips IS NOT NULL"))
         print("counties:          ", count(cur, "SELECT count(*) FROM county_population"))
         print("  with a boundary: ", count(cur, "SELECT count(*) FROM county_boundaries"))
+        print("office-county pairs within 50 mi:", count(cur, "SELECT count(*) FROM office_reach"))
+        print("roster updated:    ", updated)
         print("postgis:           ", count(cur, "SELECT postgis_version()"))
 
 

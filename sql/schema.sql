@@ -5,6 +5,8 @@ CREATE EXTENSION IF NOT EXISTS postgis;
 
 DROP VIEW IF EXISTS county_access;
 DROP VIEW IF EXISTS current_offices;
+DROP TABLE IF EXISTS dataset_info;
+DROP TABLE IF EXISTS office_reach;
 DROP TABLE IF EXISTS offices;
 DROP TABLE IF EXISTS organizations;
 DROP TABLE IF EXISTS county_population;
@@ -62,6 +64,25 @@ CREATE TABLE county_boundaries (
 
 CREATE INDEX county_boundaries_geom_idx ON county_boundaries USING GIST (geom);
 
+-- Which counties each office is near: every county with any part within
+-- 50 miles of the office. Filled by load_db.py after the geocodes are applied.
+-- Office status isn't stored here, so expirations still take effect day by day
+-- through current_offices.
+CREATE TABLE office_reach (
+    office_id   integer NOT NULL REFERENCES offices (id),
+    county_fips char(5) NOT NULL,
+    -- From the office to the nearest point of the county; 0 if inside it.
+    distance_m  double precision NOT NULL,
+    PRIMARY KEY (county_fips, office_id)
+);
+
+-- One row describing the loaded data, so the site can say how current it is.
+CREATE TABLE dataset_info (
+    roster_updated date,         -- "Report Last Updated on" from the roster PDF
+    acs_period     text NOT NULL, -- e.g. "2020-2024"
+    loaded_at      timestamptz NOT NULL DEFAULT now()
+);
+
 -- The one place that decides what counts as available help. A recognition is
 -- "current" if it hasn't expired, or if a renewal is pending (recognition
 -- continues while a timely renewal is under review).
@@ -74,7 +95,9 @@ FROM offices o
 JOIN organizations g ON g.id = o.org_id
 WHERE g.expiration_date >= current_date OR g.pending_renewal;
 
--- One row per county: how much recognized legal help exists relative to need.
+-- One row per county: how much recognized legal help exists relative to need,
+-- counting both organizations with an office in the county and those with an
+-- office within 50 miles of it (which includes the ones inside).
 CREATE VIEW county_access AS
 WITH providers AS (
     SELECT county_fips,
@@ -83,6 +106,13 @@ WITH providers AS (
     FROM current_offices
     WHERE county_fips IS NOT NULL
     GROUP BY county_fips
+),
+nearby AS (
+    SELECT r.county_fips,
+           count(DISTINCT o.org_id) AS nearby_organizations
+    FROM office_reach r
+    JOIN current_offices o ON o.id = r.office_id
+    GROUP BY r.county_fips
 )
 SELECT p.county_fips,
        p.name,
@@ -91,6 +121,10 @@ SELECT p.county_fips,
        coalesce(v.organizations, 0) AS organizations,
        coalesce(v.offices, 0)       AS offices,
        round(coalesce(v.organizations, 0) * 10000.0 / nullif(p.haitian_ancestry, 0), 2)
-                                    AS organizations_per_10k
+                                    AS organizations_per_10k,
+       coalesce(n.nearby_organizations, 0) AS nearby_organizations,
+       round(coalesce(n.nearby_organizations, 0) * 10000.0 / nullif(p.haitian_ancestry, 0), 2)
+                                    AS nearby_per_10k
 FROM county_population p
-LEFT JOIN providers v USING (county_fips);
+LEFT JOIN providers v USING (county_fips)
+LEFT JOIN nearby n USING (county_fips);

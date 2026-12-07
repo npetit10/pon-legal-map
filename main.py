@@ -5,7 +5,7 @@ Organizations only: no individuals, and no immigration status of any person.
 
 import os
 from collections.abc import Iterator
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Literal
 
 import psycopg
@@ -38,6 +38,9 @@ class County(BaseModel):
     organizations: int
     offices: int
     organizations_per_10k: float | None
+    # Organizations with an office within 50 miles of the county, including inside it.
+    nearby_organizations: int
+    nearby_per_10k: float | None
 
 
 class Provider(BaseModel):
@@ -54,14 +57,30 @@ class Provider(BaseModel):
     approximate_location: bool
 
 
+class NearbyProvider(Provider):
+    county_name: str | None
+    # From the office to the nearest edge of the county.
+    distance_miles: float
+
+
 class CountyDetail(County):
     providers: list[Provider]
+    # The closest offices outside the county, within 50 miles of it.
+    nearby_providers: list[NearbyProvider]
+
+
+class DatasetInfo(BaseModel):
+    roster_updated: date | None
+    acs_period: str
+    loaded_at: datetime
 
 
 # Whitelisted, because a column name can't be a query parameter.
 ORDER = {
     # Least help per person first; among counties with none, the largest community first.
     "desert": "organizations_per_10k ASC NULLS LAST, haitian_ancestry DESC",
+    # The same, counting organizations within 50 miles.
+    "nearby": "nearby_per_10k ASC NULLS LAST, haitian_ancestry DESC",
     "population": "haitian_ancestry DESC NULLS LAST",
 }
 
@@ -72,10 +91,19 @@ def health(db: Db):
     return {"status": "ok"}
 
 
+@app.get("/about", response_model=DatasetInfo)
+def about(db: Db):
+    """How current the loaded data is."""
+    info = db.execute("SELECT * FROM dataset_info ORDER BY loaded_at DESC LIMIT 1").fetchone()
+    if info is None:
+        raise HTTPException(status_code=404, detail="No data has been loaded")
+    return info
+
+
 @app.get("/counties", response_model=list[County])
 def list_counties(
     db: Db,
-    sort: Literal["desert", "population"] = "desert",
+    sort: Literal["desert", "nearby", "population"] = "desert",
     min_ancestry: Annotated[int, Query(ge=0)] = 1,
     limit: Annotated[int, Query(ge=1, le=5000)] = 100,
 ):
@@ -163,4 +191,20 @@ def get_county(db: Db, fips: Annotated[str, Path(pattern=r"^\d{5}$")]):
         """,
         (fips,),
     ).fetchall()
-    return {**county, "providers": providers}
+    nearby = db.execute(
+        """
+        SELECT o.organization, o.office_type, o.street, o.city, o.state, o.zip, o.phone,
+               o.expiration_date, o.pending_renewal,
+               coalesce(o.geocode_match IN ('ZipCentroid', 'CityMatch'), false) AS approximate_location,
+               p.name AS county_name,
+               round((r.distance_m / 1609.344)::numeric, 1) AS distance_miles
+        FROM office_reach r
+        JOIN current_offices o ON o.id = r.office_id
+        LEFT JOIN county_population p ON p.county_fips = o.county_fips
+        WHERE r.county_fips = %s AND o.county_fips IS DISTINCT FROM r.county_fips
+        ORDER BY r.distance_m, o.organization
+        LIMIT 10
+        """,
+        (fips,),
+    ).fetchall()
+    return {**county, "providers": providers, "nearby_providers": nearby}
