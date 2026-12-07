@@ -15,7 +15,8 @@ function Sidebar({ ranked, rankedError, selectedFips, onSelect, showOffices, onS
   return (
     <aside className="sidebar">
       <header>
-        <h1>Haitian Legal Services Access Map</h1>
+        <h1>Pon</h1>
+        <p className="subtitle">Haitian Legal Services Access Map</p>
         <p>
           Where recognized immigration legal help is scarcest for communities of Haitian ancestry,
           by county.

@@ -66,6 +66,16 @@ a {
   margin-bottom: 18px;
 }
 
+.sidebar header h1 {
+  font-size: 28px;
+  margin-bottom: 2px;
+}
+
+.sidebar header .subtitle {
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
 .map-pane {
   position: relative;
   min-height: 0;

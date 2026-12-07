@@ -1,4 +1,6 @@
-# Haitian Legal Services Access Map
+# Pon: Haitian Legal Services Access Map
+
+*Pon* is Haitian Creole for "bridge."
 
 Shows where Haitian communities in the US have the least access to recognized
 immigration legal help. It compares the DOJ roster of recognized organizations

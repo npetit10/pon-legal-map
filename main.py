@@ -17,7 +17,7 @@ from pydantic import BaseModel
 
 load_dotenv()
 
-app = FastAPI(title="Haitian Legal Services Access Map")
+app = FastAPI(title="Pon: Haitian Legal Services Access Map")
 # The map response is several MB of coordinates, which compress very well.
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
