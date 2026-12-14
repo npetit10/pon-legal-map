@@ -14,6 +14,40 @@ information about any person's immigration status.
 
 **Live site:** https://pon.taild341f3.ts.net
 
+## Key features
+
+- **County access ranking.** Ranks every county by recognized organizations per
+  10,000 people of Haitian ancestry, so places with a large community and few
+  or no organizations rise to the top.
+- **Two ways to measure access.** Counts organizations inside each county and,
+  as a second view, within 50 miles of it.
+- **Interactive map.** A MapLibre GL choropleth with a ranked sidebar, county
+  details and office locations.
+- **Three languages.** English, Haitian Creole and French, chosen from the URL,
+  the reader's last choice or the browser's language.
+- **One-command data refresh.** `refresh.py` pulls the newest DOJ roster,
+  geocodes only new addresses and refuses to load a roster that parses badly.
+- **Self-hosted and monitored.** Runs on a Raspberry Pi with nightly backups and
+  health checks every 5 minutes.
+
+## Example usage
+
+With the stack running locally, the API answers on `/api/`:
+
+```sh
+# The 10 counties with the least in-county access, among counties with at
+# least 1,000 people of Haitian ancestry
+curl "http://127.0.0.1:8080/api/counties?sort=desert&min_ancestry=1000&limit=10"
+
+# One county by its FIPS code (Miami-Dade County, FL)
+curl "http://127.0.0.1:8080/api/counties/12086"
+```
+
+## My role
+
+Solo project. I designed and built the data pipeline, database, API, frontend
+and deployment, and I run the live site.
+
 ## How it works
 
 - **Data pipeline (Python).** Downloads the DOJ roster PDF, extracts its text
